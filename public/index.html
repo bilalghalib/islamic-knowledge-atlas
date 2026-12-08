@@ -92,7 +92,7 @@ footer{margin-top:3rem;padding:1.5rem 0;border-top:1px solid var(--b);font-size:
 </div>
 
 <!-- 1. THE CHANEY GAP -->
-<h2id="chaney-gap">1. The Chaney Gap</h2>
+<h2 id="chaney-gap">1. The Chaney Gap</h2>
 <p>Eric Chaney (2023) argues that the proportion of scientists in the Islamic world declined after the 11th century. Our reanalysis of 35,606 VIAF records, classified by Claude Sonnet 4.6, finds a consistently higher scientist percentage in every century. The gap widens in precisely the centuries Chaney identifies as the steepest decline.</p>
 <div class="cw">
 <canvas id="chaneyGap"></canvas>
@@ -100,7 +100,7 @@ footer{margin-top:3rem;padding:1.5rem 0;border-top:1px solid var(--b);font-size:
 </div>
 
 <!-- 2. DOMAIN RIVER -->
-<h2id="domain-river">2. The Domain River: What Islamicate Scholars Actually Produced</h2>
+<h2 id="domain-river">2. The Domain River: What Islamicate Scholars Actually Produced</h2>
 <p>Every field grows in absolute terms through the supposed "decline." Tasawwuf grows 7.2x. Fiqh grows 3.8x. Poetry grows 3.1x. Medicine remains stable. The "decline" is purely proportional: science grew, everything else grew faster.</p>
 <div class="cw">
 <canvas id="domainRiver"></canvas>
@@ -108,7 +108,7 @@ footer{margin-top:3rem;padding:1.5rem 0;border-top:1px solid var(--b);font-size:
 </div>
 
 <!-- 3. COMMENTARY REALITY -->
-<h2id="commentary">3. Commentary: Stagnation or Depth?</h2>
+<h2 id="commentary">3. Commentary: Stagnation or Depth?</h2>
 <p>Chaney claims commentaries rose from under 10% to over 30%, evidence of "channeling intellectual production towards reproducing approved knowledge." Our data shows commentary as a stable 6-14% of classified works. Saliba (2007) notes these were "in some ways superior to modern periodicals in their demand for comprehensive synthesis."</p>
 <div class="cw">
 <canvas id="commentaryChart"></canvas>
@@ -116,14 +116,14 @@ footer{margin-top:3rem;padding:1.5rem 0;border-top:1px solid var(--b);font-size:
 </div>
 
 <!-- 4. REGIONAL BREAKDOWN -->
-<h2id="regional">4. Who Produced What, Where</h2>
+<h2 id="regional">4. Who Produced What, Where</h2>
 <div class="cw">
 <canvas id="regionChart"></canvas>
 <p class="cc">Geographic distribution of all 35,606 classified scholars. Islamicate regions (Mashriq, Maghrib, Andalus, Central Asia, South Asia) account for 22% of VIAF records.</p>
 </div>
 
 <!-- 5. SCHOLAR EXPLORER -->
-<h2id="scholars">5. Scholar Explorer</h2>
+<h2 id="scholars">5. Scholar Explorer</h2>
 <p>200 notable Islamicate scholars who were scientists, polymaths, or both. Each classification includes title evidence (from library catalogs) and background knowledge (from AI training data), with confidence scores and Wikipedia references.</p>
 
 <div class="filters">
@@ -343,10 +343,12 @@ fetch('data/scholars.json').then(r=>r.json()).then(data => {
       const flags = [];
       if (s.scientist) flags.push('<span class="badge sci">Scientist</span>');
       if (s.polymath) flags.push('<span class="badge isl">Polymath</span>');
-      const wiki = s.wikipedia ? `<a href="${s.wikipedia}" target="_blank" style="font-size:.75rem">Wikipedia &rarr;</a>` : '';
+      const wiki = s.wikipedia ? `<a href="${s.wikipedia}" target="_blank" rel="noopener" style="font-size:.75rem">Wikipedia &rarr;</a>` : '';
+      const versedUrl = `https://versed.page/?q=${encodeURIComponent(s.name)}`;
+      const versedLink = `<a href="${versedUrl}" target="_blank" rel="noopener" style="font-size:.75rem;margin-left:.45rem" title="Find works &amp; editions in Versed">Versed &rarr;</a>`;
       return `<div class="card">
         <div class="nm">${s.name}</div>
-        <div class="meta">${s.century}s | ${s.region} | ${s.source_count} libraries | ${s.work_type} ${wiki}</div>
+        <div class="meta">${s.century}s | ${s.region} | ${s.source_count} libraries | ${s.work_type} ${wiki}${versedLink}</div>
         <div>${flags.join('')}</div>
         <div style="margin-top:.4rem">${domains}</div>
       </div>`;
@@ -355,13 +357,37 @@ fetch('data/scholars.json').then(r=>r.json()).then(data => {
     document.getElementById('showMore').style.display = filtered.length > showCount ? 'block' : 'none';
   }
 
-  document.getElementById('searchBox').addEventListener('input', ()=>{showCount=24;renderScholars()});
-  cf.addEventListener('change', ()=>{showCount=24;renderScholars()});
-  df.addEventListener('change', ()=>{showCount=24;renderScholars()});
-  document.getElementById('typeFilter').addEventListener('change', ()=>{showCount=24;renderScholars()});
+  // Hydrate filters from deep-link query params (?scholar=al-Ghazali or ?q=...&domain=...&century=...)
+  const params = new URLSearchParams(window.location.search);
+  const initialQuery = params.get('scholar') || params.get('q') || '';
+  if (initialQuery) document.getElementById('searchBox').value = initialQuery;
+  if (params.get('century')) cf.value = params.get('century');
+  if (params.get('domain')) df.value = params.get('domain');
+  if (params.get('type')) document.getElementById('typeFilter').value = params.get('type');
+
+  function syncUrlParams() {
+    const next = new URLSearchParams(window.location.search);
+    const qVal = document.getElementById('searchBox').value.trim();
+    if (qVal) { next.set('scholar', qVal); next.delete('q'); } else { next.delete('scholar'); next.delete('q'); }
+    if (cf.value) next.set('century', cf.value); else next.delete('century');
+    if (df.value) next.set('domain', df.value); else next.delete('domain');
+    if (document.getElementById('typeFilter').value) next.set('type', document.getElementById('typeFilter').value); else next.delete('type');
+    const qs = next.toString();
+    const target = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash;
+    window.history.replaceState(null, '', target);
+  }
+
+  document.getElementById('searchBox').addEventListener('input', ()=>{showCount=24;syncUrlParams();renderScholars()});
+  cf.addEventListener('change', ()=>{showCount=24;syncUrlParams();renderScholars()});
+  df.addEventListener('change', ()=>{showCount=24;syncUrlParams();renderScholars()});
+  document.getElementById('typeFilter').addEventListener('change', ()=>{showCount=24;syncUrlParams();renderScholars()});
   document.getElementById('showMore').addEventListener('click', ()=>{showCount+=24;renderScholars()});
 
   renderScholars();
+  if (initialQuery || params.get('domain') || params.get('century')) {
+    const el = document.getElementById('scholars');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 });
 </script>
 </body>
